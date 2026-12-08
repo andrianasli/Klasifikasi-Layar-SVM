@@ -1,69 +1,71 @@
 """
 prediksi.py
-Menguji citra layar ponsel baru dengan model SVM yang telah dilatih.
+Memprediksi tingkat keparahan kerusakan layar smartphone dari satu file gambar
+menggunakan model SVM 4 fitur inti yang telah dilatih.
 
-Penggunaan:
-    python program/prediksi.py <path_ke_file_gambar>
-
-Contoh:
-    python program/prediksi.py dataset/berat/27413-13.png
+Jalankan dari root proyek:
+    python program/prediksi.py <path_gambar>
 """
 import sys
+from pathlib import Path
+
 import cv2
 import joblib
 import numpy as np
-from pathlib import Path
-from train_svm import ekstraksi_fitur, KELAS_LIST
 
-MODEL_PATH = Path("hasil/model_svm.joblib")
-SCALER_PATH = Path("hasil/scaler.joblib")
+KELAS_LIST = ["ringan", "sedang", "berat"]
+HASIL_DIR = Path("hasil")
+UKURAN_CITRA = (512, 512)
 
-def prediksi(gambar_path: str):
-    if not MODEL_PATH.exists() or not SCALER_PATH.exists():
-        print("[!] Model atau Scaler belum ditemukan di folder hasil/")
-        print("    Jalankan 'python program/train_svm.py' terlebih dahulu.")
-        return
 
-    path = Path(gambar_path)
-    if not path.exists():
-        print(f"[!] File tidak ditemukan: {gambar_path}")
-        return
+def hitung_entropi(citra_gray: np.ndarray) -> float:
+    hist = cv2.calcHist([citra_gray], [0], None, [256], [0, 256]).ravel()
+    hist = hist / (hist.sum() + 1e-7)
+    hist = hist[hist > 0]
+    return float(-np.sum(hist * np.log2(hist)))
 
-    citra = cv2.imread(str(path))
+
+def ekstraksi_fitur(citra_bgr: np.ndarray) -> list[float]:
+    resized = cv2.resize(citra_bgr, UKURAN_CITRA)
+    gray = cv2.cvtColor(resized, cv2.COLOR_BGR2GRAY)
+    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+
+    edges = cv2.Canny(blurred, 50, 150)
+    edge_density = float(np.count_nonzero(edges) / (UKURAN_CITRA[0] * UKURAN_CITRA[1]))
+
+    laplacian = cv2.Laplacian(gray, cv2.CV_64F)
+    lap_var = float(laplacian.var())
+
+    sobel_x = cv2.Sobel(gray, cv2.CV_64F, 1, 0, ksize=3)
+    sobel_y = cv2.Sobel(gray, cv2.CV_64F, 0, 1, ksize=3)
+    sobel_mean = float(np.sqrt(sobel_x**2 + sobel_y**2).mean())
+
+    entropi = hitung_entropi(gray)
+    return [edge_density, lap_var, sobel_mean, entropi]
+
+
+def main():
+    if len(sys.argv) < 2:
+        print("Pemakaian: python program/prediksi.py <path_gambar>")
+        sys.exit(1)
+
+    img_path = Path(sys.argv[1])
+    citra = cv2.imread(str(img_path))
     if citra is None:
-        print(f"[!] Gagal membaca citra: {gambar_path}")
-        return
+        print(f"Gagal membaca gambar: {img_path}")
+        sys.exit(1)
 
-    # Muat model dan scaler
-    model = joblib.load(MODEL_PATH)
-    scaler = joblib.load(SCALER_PATH)
+    model = joblib.load(HASIL_DIR / "model_svm.joblib")
+    scaler = joblib.load(HASIL_DIR / "scaler.joblib")
 
-    # Ekstraksi fitur citra & scaling
-    fitur = ekstraksi_fitur(citra)
-    fitur_scaled = scaler.transform([fitur])
+    fitur = np.array([ekstraksi_fitur(citra)], dtype=np.float64)
+    fitur_scaled = scaler.transform(fitur)
+    pred_idx = int(model.predict(fitur_scaled)[0])
 
-    # Prediksi kelas dan probabilitas
-    pred_idx = model.predict(fitur_scaled)[0]
-    kelas_prediksi = KELAS_LIST[pred_idx]
+    print(f"Gambar   : {img_path.name}")
+    print(f"Fitur    : {np.round(fitur[0], 4).tolist()}")
+    print(f"Prediksi : {KELAS_LIST[pred_idx].upper()}")
 
-    print("\n" + "=" * 50)
-    print("      HASIL PREDIKSI KERUSAKAN LAYAR (SVM)")
-    print("=" * 50)
-    print(f"  File            : {path.name}")
-    print(f"  Prediksi Kelas  : {kelas_prediksi.upper()}")
-
-    if hasattr(model, "predict_proba"):
-        probs = model.predict_proba(fitur_scaled)[0]
-        print("\n  Probabilitas:")
-        for k, p in zip(KELAS_LIST, probs):
-            bar = "#" * int(p * 20)
-            print(f"    - {k:8s} : {p * 100:5.1f}%  [{bar:<20s}]")
-
-    print("=" * 50)
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        print("Penggunaan: python program/prediksi.py <path_ke_file_gambar>")
-        print("Contoh: python program/prediksi.py dataset/berat/27413-13.png")
-    else:
-        prediksi(sys.argv[1])
+    main()
