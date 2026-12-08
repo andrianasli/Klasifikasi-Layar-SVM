@@ -1,21 +1,23 @@
-=== LAPORAN EVALUASI MODEL SVM KLASIFIKASI KERUSAKAN LAYAR ===
+=== LAPORAN EVALUASI MODEL SVM 4 FITUR KLASIFIKASI KERUSAKAN LAYAR ===
 
-Parameter Terbaik : {'C': 10, 'gamma': 0.1, 'kernel': 'rbf'}
-Akurasi CV Latih  : 87.50%
-Akurasi Data Uji  : 86.67%
+Fitur (4 Inti)      : Edge_Density, Laplacian_Variance, Sobel_Mean, Shannon_Entropy
+Baseline Linear SVM : {'C': 1} | CV: 49.58% | Test: 61.67%
+Parameter Terbaik   : {'C': 50, 'gamma': 'auto', 'kernel': 'rbf'} (gamma_efektif = 0.25)
+Akurasi CV Latih    : 82.92%
+Akurasi Data Uji    : 88.33%
 
 Classification Report:
               precision    recall  f1-score   support
 
-      ringan       0.76      0.95      0.84        20
-      sedang       0.89      0.80      0.84        20
-       berat       1.00      0.85      0.92        20
+      ringan       0.86      0.90      0.88        20
+      sedang       0.84      0.80      0.82        20
+       berat       0.95      0.95      0.95        20
 
-    accuracy                           0.87        60
-   macro avg       0.88      0.87      0.87        60
-weighted avg       0.88      0.87      0.87        60
+    accuracy                           0.88        60
+   macro avg       0.88      0.88      0.88        60
+weighted avg       0.88      0.88      0.88        60
 
 Confusion Matrix:
-[[19  1  0]
- [ 4 16  0]
- [ 2  1 17]]
+[[18  2  0]
+ [ 3 16  1]
+ [ 0  1 19]]
