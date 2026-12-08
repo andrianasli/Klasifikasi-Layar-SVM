@@ -142,7 +142,7 @@ def main():
     lin_grid.fit(X_train_scaled, y_train)
     lin_test_acc = accuracy_score(y_test, lin_grid.predict(X_test_scaled))
     print(
-        f"  [Info] Baseline Linear SVM   : {lin_grid.best_params_} -> "
+        f"  [Info] Baseline Linear SVM   : {lin_grid.best_params_} | "
         f"CV: {lin_grid.best_score_ * 100:.2f}%, Uji: {lin_test_acc * 100:.2f}%"
     )
 
